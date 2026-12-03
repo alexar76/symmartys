@@ -22,6 +22,10 @@
                                            TLD's registry via IANA's bootstrap)
     symmartys.company.lookup@v1     $0.001  a company in its national register (NO, FR, CZ, FI;
                                            GB with the operator's Companies House key)
+    symmartys.company.verify@v1     $0.005  one card about a counterparty from an LEI, a VAT
+                                           number, a register number, a name or a domain: the
+                                           LEI record, VIES, the national register, the
+                                           sanctions lists and the domain, side by side
     symmartys.eori.check@v1         $0.002  EU EORI number validity (European Commission)
     symmartys.calendar.check@v1     $0.001  business days: holidays and weekends of ~250
                                            countries and of markets (TARGET2, NYSE, LSE…)
@@ -43,8 +47,8 @@ from typing import Any
 
 from oracle_core import Capability, OracleSpec
 
-from symmartys import (__version__, capture, eori, lei, rdap, registries, timestamp, vat,
-                      workdays)
+from symmartys import (__version__, capture, counterparty, eori, lei, rdap, registries,
+                      timestamp, vat, workdays)
 from symmartys.fx import FxService
 from symmartys.sanctions import DEFAULT_THRESHOLD, LISTS, SanctionsService
 from symmartys.sources import SOURCES
@@ -155,14 +159,38 @@ COMPANY_IN = {
     "type": "object",
     "properties": {
         "country": {"type": "string", "enum": list(registries.COUNTRIES), "default": "NO"},
-        "number": {"type": "string", "maxLength": 20, "default": "923609016",
-                   "description": "NO organisation number, FR SIREN or SIRET, CZ IČO, FI "
-                                  "Business ID, GB company number"},
+        "company_number": {"type": "string", "maxLength": 20, "default": "923609016",
+                           "description": "NO organisation number, FR SIREN or SIRET, CZ IČO, FI "
+                                          "Business ID, GB company number"},
+        "number": {"type": "string", "maxLength": 20,
+                   "description": "the same under its name before 0.6.0; a hub's safety gate "
+                                  "reads nine digits under so general a name as an SSN and "
+                                  "refuses the call, so send company_number"},
         "name": {"type": "string", "maxLength": 120, "description": "or a name to search"},
         "limit": {"type": "integer", "minimum": 1, "maximum": 10, "default": 5},
     },
     "required": ["country"],
-    "anyOf": [{"required": ["number"]}, {"required": ["name"]}],
+    "anyOf": [{"required": ["company_number"]}, {"required": ["number"]}, {"required": ["name"]}],
+}
+COUNTERPARTY_IN = {
+    "type": "object",
+    "properties": {
+        "query": {"type": "string", "maxLength": 253, "default": "FR27552032534",
+                  "description": "any one of the fields below as a plain string: an LEI, an EU "
+                                 "VAT number, a domain or a name; SYMMARTYS tells which"},
+        "lei": {"type": "string", "maxLength": 24, "description": "20-character LEI"},
+        "vat": {"type": "string", "maxLength": 20,
+                "description": "EU VAT number with its country prefix"},
+        "company_number": {"type": "string", "maxLength": 20,
+                           "description": "its number in a national register; needs country"},
+        "country": {"type": "string", "maxLength": 2,
+                    "description": "ISO 3166 alpha-2; required with company_number, optional "
+                                   "with name (it narrows the search and picks the register)"},
+        "name": {"type": "string", "maxLength": 120, "description": "its legal name"},
+        "domain": {"type": "string", "maxLength": 253,
+                   "description": "a domain it trades under; a URL is reduced to the name"},
+    },
+    "anyOf": [{"required": [k]} for k in ("query", "lei", "vat", "company_number", "name", "domain")],
 }
 EORI_IN = {
     "type": "object",
@@ -344,10 +372,29 @@ def build_spec(runtime: Runtime, public_url: str | None = None) -> OracleSpec:
                         f"or name: {company_where}. Name, status, legal form, founding date, "
                         "address, VAT number where published, plus the register's own fields.",
             handler=lambda d: registries.lookup(str(d.get("country", "")),
-                                                number=d.get("number"), name=d.get("name"),
+                                                number=d.get("company_number") or d.get("number"),
+                                                name=d.get("name"),
                                                 limit=int(d.get("limit") or 5)),
             product_id=PRODUCT, input_schema=company_in,
             price_per_call_usd=0.001, p50_latency_ms=700,
+        ),
+        Capability(
+            capability_id="symmartys.company.verify@v1",
+            description="One card about a counterparty from whatever names it: an LEI, an EU "
+                        "VAT number, a register number with its country, a name or a domain "
+                        "(or any one as `query`). Asks GLEIF, VIES, the national register "
+                        f"({', '.join(registries.available())}), the OFAC, EU and UK sanctions "
+                        "lists and the domain's registry; one answer feeds the next (the "
+                        "register number an LEI or a VAT number carries); says where they "
+                        "agree and where not. Verdict confirmed, attention, candidates, "
+                        "not_found or inconclusive, with every source's evidence. A lookup in "
+                        "public records, not a compliance determination.",
+            handler=lambda d: counterparty.verify(
+                sanctions=runtime.sanctions, query=d.get("query"), lei=d.get("lei"),
+                vat=d.get("vat"), company_number=d.get("company_number") or d.get("number"),
+                country=d.get("country"), name=d.get("name"), domain=d.get("domain")),
+            product_id=PRODUCT, input_schema=COUNTERPARTY_IN,
+            price_per_call_usd=0.005, p50_latency_ms=2500,
         ),
         Capability(
             capability_id="symmartys.eori.check@v1",
@@ -435,6 +482,7 @@ def build_spec(runtime: Runtime, public_url: str | None = None) -> OracleSpec:
         public_url=url,
         categories=["commerce", "compliance", "kyb", "vat", "lei", "fx", "sanctions",
                     "timestamping", "notary", "bitcoin", "eori", "rdap", "company-registry",
+                    "counterparty",
                     "business-days", "web-capture", "scheduling"],
         capabilities=caps,
         signing_key_path=str(signing_key_path()),

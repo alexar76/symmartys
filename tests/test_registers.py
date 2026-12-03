@@ -119,6 +119,7 @@ def test_norway_by_number(upstream):
 def test_norway_unknown_and_deleted(upstream):
     upstream.on("GET", f"{registries.BRREG}/974760673", 404)
     assert registries.lookup("NO", number="974760673")["found"] is False
+    registries.CACHE.clear()     # "not found" is kept an hour; this is the register an hour on
     upstream.on("GET", f"{registries.BRREG}/974760673", 410,
                 json={"organisasjonsnummer": "974760673", "navn": "X AS",
                       "slettedato": "2020-01-01"})
@@ -132,7 +133,7 @@ def test_france_by_siret_keeps_only_the_exact_siren(upstream):
     data["results"].insert(0, {**data["results"][0], "siren": "999999999", "nom_complet": "X"})
     upstream.on("GET", registries.FR_SEARCH, json=data)
     out = registries.lookup("FR", number="552 032 534 00703")
-    assert [c["number"] for c in out["companies"]] == ["552032534"]
+    assert [c["company_number"] for c in out["companies"]] == ["552032534"]
     c = out["companies"][0]
     assert c["name"] == "DANONE" and c["vat"] == "FR27552032534" and c["status"] == "active"
 

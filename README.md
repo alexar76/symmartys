@@ -41,6 +41,7 @@ switch, that calls the agent back with a signed event.
 | `symmartys.web.capture@v1` | $0.003 | A web page as evidence: final URL, every redirect, the IP, status, key headers, the TLS certificate and the SHA-256 of the body (and the body, up to 512 KB); the record's SHA-256 is anchored in Bitcoin | the page itself · OpenTimestamps |
 | `symmartys.domain.rdap@v1` | $0.001 | Who registered this domain and when: created, expires, age in days, registrar, status, nameservers, DNSSEC — or `registered: false` | IANA bootstrap → the TLD's registry |
 | `symmartys.company.lookup@v1` | $0.001 | Is this company real and alive? By number or name: name, status, legal form, founding date, address, VAT number, and the register's own fields | Brønnøysund (NO) · SIRENE/RNE (FR) · ARES (CZ) · PRH (FI) · Companies House (GB, with the operator's key) |
+| `symmartys.company.verify@v1` | $0.005 | One card about a counterparty from whatever names it — an LEI, an EU VAT number, a register number, a name or a domain, no country needed for the first two: the LEI record, VIES, the national register (by the number the LEI or VAT number carries), the sanctions lists and the domain side by side, where they agree and where not, verdict `confirmed` / `attention` / `candidates` / `not_found` / `inconclusive` | GLEIF · VIES · the registers above · OFAC · EU · UK · RDAP |
 | `symmartys.eori.check@v1` | $0.002 | Is this EORI number valid for EU customs? Up to 10 at once; name and address where the operator consented | European Commission (EOS) |
 | `symmartys.calendar.check@v1` | $0.001 | Business days in ~250 countries (and regions) or on a market (TARGET2, NYSE, LSE…): holiday, next/previous business day, date + N business days, days between, a year's holidays | python-holidays (offline) |
 | `symmartys.timer.set@v1` | $0.002 | A signed POST to your https callback at a time, or a dead man's switch that fires unless you check in every N seconds | — |
@@ -91,7 +92,8 @@ inv '{"capability_id":"symmartys.sanctions.screen@v1","input":{"address":"0x…"
 inv '{"capability_id":"symmartys.timestamp.stamp@v1","input":{"digest":"'"$(sha256sum contract.pdf | cut -d' ' -f1)"'"}}'
 inv '{"capability_id":"symmartys.web.capture@v1","input":{"url":"https://shop.example/terms"}}'
 inv '{"capability_id":"symmartys.domain.rdap@v1","input":{"domain":"shop.example"}}'
-inv '{"capability_id":"symmartys.company.lookup@v1","input":{"country":"FR","number":"552032534"}}'
+inv '{"capability_id":"symmartys.company.lookup@v1","input":{"country":"FR","company_number":"552032534"}}'
+inv '{"capability_id":"symmartys.company.verify@v1","input":{"query":"FR27552032534"}}'
 inv '{"capability_id":"symmartys.eori.check@v1","input":{"eori":"CZ00177041"}}'
 inv '{"capability_id":"symmartys.calendar.check@v1","input":{"market":"XECB","add_business_days":5}}'
 inv '{"capability_id":"symmartys.timer.set@v1","input":{"callback":"https://agent.example/hook","deadman_seconds":3600,"payload":{"release":"escrow-7"}}}'

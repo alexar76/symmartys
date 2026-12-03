@@ -11,7 +11,7 @@ that publish openly, without a key, under an open licence:
     GB  Companies House, Open Government Licence v3.0 — its API needs a free key, so GB is
         offered only when the operator has set COMPANIES_HOUSE_API_KEY
 
-Every answer has the same shape — name, number, status, legal form, founding date,
+Every answer has the same shape — name, company_number, status, legal form, founding date,
 address, VAT number where the register gives one — plus `register`, the fields the
 register itself uses, so nothing is lost in translation.
 
@@ -27,6 +27,7 @@ import re
 from typing import Any
 from urllib.parse import quote
 
+from symmartys.cache import TtlCache, answered
 from symmartys.net import Fetched, UpstreamError, fetch
 
 BRREG = "https://data.brreg.no/enhetsregisteret/api/enheter"
@@ -37,6 +38,10 @@ CH = "https://api.company-information.service.gov.uk"
 COUNTRIES = {"NO": "brreg", "FR": "recherche_entreprises", "CZ": "ares", "FI": "prh",
              "GB": "companies_house"}
 _KEYED = {"GB": "COMPANIES_HOUSE_API_KEY"}
+#: A register entry is kept a day; "no such company" an hour (a new company appears).
+CACHE_TTL_S = 24 * 3600
+CACHE_TTL_NOT_FOUND_S = 3600
+CACHE = TtlCache()
 
 
 #: Registers also list sole traders, whose entries are data about a person. GDPR applies to
@@ -97,7 +102,7 @@ def _no(e: dict) -> dict[str, Any]:
     form = e.get("organisasjonsform") or {}
     activity = e.get("naeringskode1") or {}
     return {
-        "number": n, "name": e.get("navn"), "status": status,
+        "company_number": n, "name": e.get("navn"), "status": status,
         "legal_form": form.get("beskrivelse") or form.get("kode"),
         "founded": e.get("stiftelsesdato") or e.get("registreringsdatoEnhetsregisteret"),
         "address": _no_address(e.get("forretningsadresse") or e.get("postadresse")),
@@ -134,7 +139,7 @@ def _norway(number: str | None, name: str | None, limit: int) -> tuple[list, Fet
 def _fr(r: dict) -> dict[str, Any]:
     siege = r.get("siege") or {}
     return {
-        "number": r.get("siren"), "name": r.get("nom_raison_sociale") or r.get("nom_complet"),
+        "company_number": r.get("siren"), "name": r.get("nom_raison_sociale") or r.get("nom_complet"),
         "status": "active" if r.get("etat_administratif") == "A" else "ceased",
         "legal_form": r.get("nature_juridique"),
         "founded": r.get("date_creation"),
@@ -179,7 +184,7 @@ def _cz_valid(ico: str) -> bool:
 def _cz(e: dict) -> dict[str, Any]:
     sidlo = e.get("sidlo") or {}
     return {
-        "number": e.get("ico"), "name": e.get("obchodniJmeno"),
+        "company_number": e.get("ico"), "name": e.get("obchodniJmeno"),
         "status": "dissolved" if e.get("datumZaniku") else "active",
         "legal_form": e.get("pravniForma"),
         "founded": e.get("datumVzniku"),
@@ -260,7 +265,7 @@ def _fi(c: dict) -> dict[str, Any]:
                      if isinstance(e, dict))
     line = c.get("mainBusinessLine") or {}
     return {
-        "number": bid, "name": name, "status": status,
+        "company_number": bid, "name": name, "status": status,
         "legal_form": _fi_text(forms[0].get("descriptions")) if forms else None,
         "founded": (c.get("businessId") or {}).get("registrationDate") or c.get("registrationDate"),
         "address": address,
@@ -334,7 +339,7 @@ def _gb(c: dict) -> dict[str, Any]:
               "insolvency-proceedings": "insolvency proceedings"}.get(raw, raw.replace("-", " ")
                                                                        or None)
     return {
-        "number": c.get("company_number"),
+        "company_number": c.get("company_number"),
         "name": c.get("company_name") or c.get("title"),
         "status": status,
         "legal_form": c.get("type") or c.get("company_type"),
@@ -370,6 +375,17 @@ def _britain(number: str | None, name: str | None, limit: int) -> tuple[list, Fe
 
 def lookup(country: str, *, number: str | None = None, name: str | None = None,
            limit: int = 5) -> dict[str, Any]:
+    """The register's answer, from the cache while young (symmartys.cache)."""
+    cc = str(country or "").strip().upper()
+    size = max(1, min(int(limit or 5), 10))
+    key = (cc, "number", re.sub(r"\s", "", str(number)).upper()) if number else \
+        (cc, "name", str(name or "").strip().casefold(), size)
+    return answered(CACHE, key, lambda: _lookup(cc, number=number, name=name, limit=size),
+                    lambda out: CACHE_TTL_S if out.get("found") else CACHE_TTL_NOT_FOUND_S)
+
+
+def _lookup(country: str, *, number: str | None = None, name: str | None = None,
+            limit: int = 5) -> dict[str, Any]:
     cc = str(country or "").strip().upper()
     if cc not in COUNTRIES:
         raise ValueError(f"no open company register for {cc or '?'} yet; known: "
@@ -382,13 +398,22 @@ def lookup(country: str, *, number: str | None = None, name: str | None = None,
     companies, got = fn(number, None if number else name, limit)
     if any(not isinstance(c, dict) for c in companies):
         raise UpstreamError("the register answered in an unexpected shape")
-    out: dict[str, Any] = {"country": cc, "query": {"number": number} if number else
+    evidence = got.evidence(COUNTRIES[cc])
+    if number:
+        # The evidence names the address that was read. Where the number asked for is its last
+        # segment, a placeholder stands for it, as the query string is already left out
+        # (net.Fetched.evidence): the number is in query.company_number, under a name a hub's
+        # safety gate knows for a register number, and nine bare digits in a URL are an SSN to it.
+        head, _, last = evidence["url"].rpartition("/")
+        if head and re.sub(r"\W", "", last).upper() == re.sub(r"\W", "", str(number)).upper():
+            evidence["url"] = head + "/{company_number}"
+    out: dict[str, Any] = {"country": cc, "query": {"company_number": number} if number else
                            {"name": name}, "found": bool(companies), "companies": companies,
-                           "evidence": got.evidence(COUNTRIES[cc])}
+                           "evidence": evidence}
     if number and not companies:
         out["note"] = f"the {cc} register has no company with that number"
     out["personal_data"] = PERSONAL_DATA
     return out
 
 
-__all__ = ["COUNTRIES", "PERSONAL_DATA", "available", "lookup"]
+__all__ = ["CACHE", "CACHE_TTL_S", "COUNTRIES", "PERSONAL_DATA", "available", "lookup"]

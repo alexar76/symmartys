@@ -79,8 +79,8 @@ def test_fresh_install_uses_new_key_namespace_without_creating_anything_during_r
 def test_manifest_spec_uses_only_new_product_and_capability_names(monkeypatch, tmp_path):
     monkeypatch.setenv("SYMMARTYS_SIGNING_KEY_PATH", str(tmp_path / "k"))
     spec = build_spec(Runtime())
-    assert spec.product_id == "symmartys" and spec.version == "0.5.0"
+    assert spec.product_id == "symmartys" and spec.version == "0.6.0"
     assert spec.name.startswith("SYMMARTYS")
-    assert len(spec.capabilities) == 16
+    assert len(spec.capabilities) == 17
     assert all(cap.product_id == "symmartys" and cap.capability_id.startswith("symmartys.")
                for cap in spec.capabilities)

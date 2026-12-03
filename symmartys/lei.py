@@ -13,10 +13,15 @@ import re
 from typing import Any
 from urllib.parse import quote
 
+from symmartys.cache import TtlCache, answered
 from symmartys.names import similarity
 from symmartys.net import UpstreamError, fetch
 
 API = "https://api.gleif.org/api/v1"
+#: GLEIF publishes changes once a day; "not found" is kept an hour (a new LEI appears).
+CACHE_TTL_S = 24 * 3600
+CACHE_TTL_NOT_FOUND_S = 3600
+CACHE = TtlCache()
 _LEI = re.compile(r"^[0-9A-Z]{18}[0-9]{2}$")
 
 
@@ -78,6 +83,17 @@ def _parent(lei: str, which: str) -> dict[str, Any] | None:
 
 def lookup(lei: str | None = None, name: str | None = None, *, limit: int = 5,
            parents: bool = True) -> dict[str, Any]:
+    """The record or the candidates, from the cache while young (symmartys.cache)."""
+    if lei:
+        key: tuple = ("lei", re.sub(r"\s", "", str(lei)).upper(), bool(parents))
+    else:
+        key = ("name", str(name or "").strip()[:120].casefold(), max(1, min(10, limit)))
+    return answered(CACHE, key, lambda: _lookup(lei, name, limit=limit, parents=parents),
+                    lambda out: CACHE_TTL_S if out.get("found") else CACHE_TTL_NOT_FOUND_S)
+
+
+def _lookup(lei: str | None = None, name: str | None = None, *, limit: int = 5,
+            parents: bool = True) -> dict[str, Any]:
     if lei:
         code = re.sub(r"\s", "", str(lei)).upper()
         if not lei_checksum_ok(code):
@@ -144,4 +160,4 @@ def lookup(lei: str | None = None, name: str | None = None, *, limit: int = 5,
             "evidence": evidence}
 
 
-__all__ = ["lei_checksum_ok", "lookup"]
+__all__ = ["CACHE", "CACHE_TTL_S", "lei_checksum_ok", "lookup"]

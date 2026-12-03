@@ -34,6 +34,7 @@ outils qu'aucun modèle n'a : une **page web capturée comme preuve** (ancrée d
 | `symmartys.web.capture@v1` | 0,003 $ | Une page web comme preuve : URL finale, chaque redirection, l'IP, le statut, les en-têtes clés, le certificat TLS et le SHA-256 du corps (et le corps, jusqu'à 512 Ko) ; le SHA-256 de l'enregistrement est ancré dans Bitcoin | la page elle-même · OpenTimestamps |
 | `symmartys.domain.rdap@v1` | 0,001 $ | Qui a enregistré ce domaine et quand : création, expiration, âge en jours, bureau d'enregistrement, statut, serveurs de noms, DNSSEC — ou `registered: false` | bootstrap IANA → le registre du TLD |
 | `symmartys.company.lookup@v1` | 0,001 $ | Cette société existe-t-elle, est-elle active ? Par numéro ou par nom : nom, statut, forme juridique, date de création, adresse, numéro de TVA et les champs propres du registre | Brønnøysund (NO) · SIRENE/RNE (FR) · ARES (CZ) · PRH (FI) · Companies House (GB, avec la clé de l'opérateur) |
+| `symmartys.company.verify@v1` | 0,005 $ | Une fiche de la contrepartie à partir de ce qui la nomme : un LEI, un numéro de TVA de l'UE, un numéro de registre, un nom ou un domaine ; avec les deux premiers, le pays n'est pas nécessaire. L'enregistrement LEI, VIES, le registre national (par le numéro que porte le LEI ou la TVA), les listes de sanctions et le domaine côte à côte, où ils concordent et où non ; verdict `confirmed` / `attention` / `candidates` / `not_found` / `inconclusive` | GLEIF · VIES · les registres ci-dessus · OFAC · UE · R.-U. · RDAP |
 | `symmartys.eori.check@v1` | 0,002 $ | Ce numéro EORI est-il valide pour la douane de l'UE ? Jusqu'à 10 à la fois ; nom et adresse si l'opérateur y a consenti | Commission européenne (EOS) |
 | `symmartys.calendar.check@v1` | 0,001 $ | Jours ouvrés dans ~250 pays (et régions) ou sur un marché (TARGET2, NYSE, LSE…) : jour férié, jour ouvré suivant/précédent, date + N jours ouvrés, jours entre deux dates, les fériés d'une année | python-holidays (hors ligne) |
 | `symmartys.timer.set@v1` | 0,002 $ | Un POST signé vers votre callback https à une heure donnée, ou un interrupteur d'homme mort qui se déclenche faute de pointage toutes les N secondes | — |
@@ -85,7 +86,8 @@ inv '{"capability_id":"symmartys.sanctions.screen@v1","input":{"address":"0x…"
 inv '{"capability_id":"symmartys.timestamp.stamp@v1","input":{"digest":"'"$(sha256sum contract.pdf | cut -d' ' -f1)"'"}}'
 inv '{"capability_id":"symmartys.web.capture@v1","input":{"url":"https://shop.example/terms"}}'
 inv '{"capability_id":"symmartys.domain.rdap@v1","input":{"domain":"shop.example"}}'
-inv '{"capability_id":"symmartys.company.lookup@v1","input":{"country":"FR","number":"552032534"}}'
+inv '{"capability_id":"symmartys.company.lookup@v1","input":{"country":"FR","company_number":"552032534"}}'
+inv '{"capability_id":"symmartys.company.verify@v1","input":{"query":"FR27552032534"}}'
 inv '{"capability_id":"symmartys.eori.check@v1","input":{"eori":"CZ00177041"}}'
 inv '{"capability_id":"symmartys.calendar.check@v1","input":{"market":"XECB","add_business_days":5}}'
 inv '{"capability_id":"symmartys.timer.set@v1","input":{"callback":"https://agent.example/hook","deadman_seconds":3600,"payload":{"release":"escrow-7"}}}'

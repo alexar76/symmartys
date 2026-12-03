@@ -1,5 +1,32 @@
 # Changelog
 
+## 0.6.0 — 2026-12-03
+
+- **New: `symmartys.company.verify@v1` ($0.005), one card about a counterparty.** Give whatever
+  names it — an LEI, an EU VAT number, a register number with its country, a name, a domain, or
+  any one of them as `query` (SYMMARTYS tells which). It asks GLEIF, VIES, the national register,
+  the OFAC, EU and UK lists and the domain's registry, lets one answer feed the next (the SIREN a
+  French VAT number carries, the Business ID in a Finnish one, the IČO in a Czech one, the
+  `registered_as` of an LEI record), and says where the sources agree and where they do not: two
+  names that are not one company, an entity no longer active, an invalid VAT number, a sanctions
+  hit, a domain registered last month. Verdict `confirmed`, `attention`, `candidates` (a name alone
+  is never a confirmation), `not_found` or `inconclusive`. Every part keeps its own source's
+  evidence. A source that does not answer is named, and the card is built from the rest.
+- **Answers are cached for a stated time, and the source is asked again after it**
+  (`symmartys.cache`): an LEI record and a register entry for 24 hours, a VIES validity answer
+  for one hour, "not found" for one hour. A cached answer says so (`cached`, `cache_age_s`) and its
+  evidence keeps the time of the fetch it came from. A check made in a requester's name, whose
+  consultation number is VIES's proof of that one check, is never cached. Past its time, a source
+  that does not answer is an error, never the old copy. Nothing is written to disk. RDAP, the
+  sanctions lists and the ECB rates were already cached as before.
+- **Breaking: `company.lookup` names a company's register number `company_number`, in its
+  answer and in its input** (`number` is still read on input). An AIMarket hub's safety gate reads
+  nine digits under a key as general as `number` as a US Social Security number: a Norwegian
+  organisation number or a French SIREN made it refuse the call or withhold the answer, and the
+  capability had answered no outside call since it was listed. The hub's gate knows
+  `company_number` as a register identifier from the hub change of 2026-12-03. For the same reason
+  the evidence URL of a lookup by number shows `{company_number}` where the number was.
+
 ## 0.5.0 — 2026-10-28
 
 - Rename this ecosystem product to **SYMMARTYS** (συμμάρτυς, a joint or corroborating

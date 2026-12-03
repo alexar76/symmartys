@@ -52,3 +52,13 @@ def upstream(monkeypatch):
     monkeypatch.setattr(net.httpx, "stream", up.stream)
     monkeypatch.setattr(net.time, "sleep", lambda s: None)
     return up
+
+
+@pytest.fixture(autouse=True)
+def empty_caches():
+    """Every test starts with nothing remembered (symmartys.cache)."""
+    from symmartys import cache
+
+    cache.clear_all()
+    yield
+    cache.clear_all()

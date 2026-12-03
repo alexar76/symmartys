@@ -17,9 +17,15 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from symmartys.cache import TtlCache, answered
 from symmartys.net import UpstreamError, fetch
 
 CHECK_URL = "https://ec.europa.eu/taxation_customs/vies/rest-api/check-vat-number"
+#: A validity answer is given again for an hour, and says since when it stands (checked_at).
+#: A check made in a requester's name is never taken from the cache or put into it: its
+#: consultation number is VIES's proof of THAT check at THAT moment.
+CACHE_TTL_S = 3600
+CACHE = TtlCache()
 
 #: VIES member-state prefixes. Greece is EL (not GR); XI is Northern Ireland (EU VAT
 #: rules for goods after Brexit).
@@ -64,6 +70,16 @@ def _clean(text: Any) -> str | None:
 
 
 def check(vat: str, *, country: str | None = None, requester_vat: str | None = None) -> dict[str, Any]:
+    if requester_vat:
+        out = _check(vat, country=country, requester_vat=requester_vat)
+        out["cached"] = False
+        return out
+    cc, number = split_vat(vat, country)
+    return answered(CACHE, (cc, number), lambda: _check(vat, country=country),
+                    lambda out: CACHE_TTL_S)
+
+
+def _check(vat: str, *, country: str | None = None, requester_vat: str | None = None) -> dict[str, Any]:
     cc, number = split_vat(vat, country)
     body: dict[str, Any] = {"countryCode": cc, "vatNumber": number}
     if requester_vat:
@@ -110,4 +126,4 @@ def check(vat: str, *, country: str | None = None, requester_vat: str | None = N
     }
 
 
-__all__ = ["MEMBER_STATES", "check", "split_vat"]
+__all__ = ["CACHE", "CACHE_TTL_S", "MEMBER_STATES", "check", "split_vat"]

@@ -31,6 +31,7 @@ SYMMARTYS 0.5.0 已在 [symmartys.modelmarket.dev](https://symmartys.modelmarket
 | `symmartys.web.capture@v1` | $0.003 | 把网页作为证据：最终 URL、每次重定向、IP、状态码、关键响应头、TLS 证书和正文的 SHA-256（以及正文本身，最多 512 KB）；记录的 SHA-256 锚定到比特币 | 网页本身 · OpenTimestamps |
 | `symmartys.domain.rdap@v1` | $0.001 | 这个域名是谁、何时注册的：创建、到期、天数、注册商、状态、域名服务器、DNSSEC——或 `registered: false` | IANA 引导文件 → 该顶级域的注册局 |
 | `symmartys.company.lookup@v1` | $0.001 | 这家公司真实存在且仍在经营吗？按编号或名称：名称、状态、法律形式、成立日期、地址、增值税号，以及登记册自己的字段 | Brønnøysund（挪威）· SIRENE/RNE（法国）· ARES（捷克）· PRH（芬兰）· Companies House（英国，需运营方密钥） |
+| `symmartys.company.verify@v1` | $0.005 | 根据任何可识别信息生成一张交易对手卡片：LEI、欧盟增值税号、登记编号、名称或域名；前两者无需提供国家。LEI 记录、VIES、国家登记册（按 LEI 或增值税号中所含的编号）、制裁名单与域名并列展示，并指出各来源一致与不一致之处；结论为 `confirmed` / `attention` / `candidates` / `not_found` / `inconclusive` | GLEIF · VIES · 上述登记册 · OFAC · 欧盟 · 英国 · RDAP |
 | `symmartys.eori.check@v1` | $0.002 | 这个 EORI 号在欧盟海关有效吗？一次最多 10 个；经营者同意公开时附名称和地址 | 欧盟委员会（EOS） |
 | `symmartys.calendar.check@v1` | $0.001 | 约 250 个国家（及地区）或市场（TARGET2、NYSE、LSE……）的工作日：节假日、下一个/上一个工作日、日期 + N 个工作日、两日期间的工作日数、某年的节假日 | python-holidays（离线） |
 | `symmartys.timer.set@v1` | $0.002 | 在指定时间向你的 https 回调发送签名 POST，或设置“死人开关”：每 N 秒内不签到就触发 | — |
@@ -77,7 +78,8 @@ inv '{"capability_id":"symmartys.sanctions.screen@v1","input":{"address":"0x…"
 inv '{"capability_id":"symmartys.timestamp.stamp@v1","input":{"digest":"'"$(sha256sum contract.pdf | cut -d' ' -f1)"'"}}'
 inv '{"capability_id":"symmartys.web.capture@v1","input":{"url":"https://shop.example/terms"}}'
 inv '{"capability_id":"symmartys.domain.rdap@v1","input":{"domain":"shop.example"}}'
-inv '{"capability_id":"symmartys.company.lookup@v1","input":{"country":"FR","number":"552032534"}}'
+inv '{"capability_id":"symmartys.company.lookup@v1","input":{"country":"FR","company_number":"552032534"}}'
+inv '{"capability_id":"symmartys.company.verify@v1","input":{"query":"FR27552032534"}}'
 inv '{"capability_id":"symmartys.eori.check@v1","input":{"eori":"CZ00177041"}}'
 inv '{"capability_id":"symmartys.calendar.check@v1","input":{"market":"XECB","add_business_days":5}}'
 inv '{"capability_id":"symmartys.timer.set@v1","input":{"callback":"https://agent.example/hook","deadman_seconds":3600,"payload":{"release":"escrow-7"}}}'
