@@ -79,11 +79,14 @@ def test_fresh_install_uses_new_key_namespace_without_creating_anything_during_r
 def test_manifest_spec_uses_only_new_product_and_capability_names(monkeypatch, tmp_path):
     monkeypatch.setenv("SYMMARTYS_SIGNING_KEY_PATH", str(tmp_path / "k"))
     spec = build_spec(Runtime())
-    assert spec.product_id == "symmartys" and spec.version == "0.6.1"
+    assert spec.product_id == "symmartys" and spec.version == "0.6.2"
     assert spec.name.startswith("SYMMARTYS")
-    assert len(spec.capabilities) == 17
-    assert all(cap.product_id == "symmartys" and cap.capability_id.startswith("symmartys.")
-               for cap in spec.capabilities)
+    assert len(spec.capabilities) == 18
+    assert all(cap.product_id == "symmartys" for cap in spec.capabilities)
+    # Hub SKUs are symmartys.* except the NVD CVE lookup (vuln.cve.lookup@v1).
+    assert {c.capability_id for c in spec.capabilities if not c.capability_id.startswith("symmartys.")} == {
+        "vuln.cve.lookup@v1",
+    }
 
 
 def _schema(spec, capability_id):
