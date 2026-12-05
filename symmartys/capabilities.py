@@ -35,6 +35,8 @@
     symmartys.timer.status@v1       free    a timer's state and last delivery
     symmartys.sources@v1            free    every source's licence and, for the lists and
                                            rates, the version SYMMARTYS holds now
+    vuln.cve.lookup@v1              $0.001  NIST NVD CVE record by id (U.S. PD + NVD notice);
+                                           miss or missing NVD_API_KEY → ok:false / no debit
 
 Every answer carries its evidence (source URL, fetch time, SHA-256 of what came back)
 and the gateway's signed receipt. A source that cannot answer is ok:false — the hub
@@ -47,7 +49,7 @@ from typing import Any
 
 from oracle_core import Capability, OracleSpec
 
-from symmartys import (__version__, capture, counterparty, eori, lei, rdap, registries,
+from symmartys import (__version__, capture, counterparty, cve, eori, lei, rdap, registries,
                       timestamp, vat, workdays)
 from symmartys.fx import FxService
 from symmartys.sanctions import DEFAULT_THRESHOLD, LISTS, SanctionsService
@@ -476,12 +478,36 @@ def build_spec(runtime: Runtime, public_url: str | None = None) -> OracleSpec:
             handler=sources_handler, product_id=PRODUCT,
             price_per_call_usd=0.0, p50_latency_ms=5,
         ),
+        Capability(
+            capability_id="vuln.cve.lookup@v1",
+            description="Look up a CVE in the NIST National Vulnerability Database (NVD API "
+                        "2.0): description, CVSS base score and severity when published, "
+                        "status and timestamps. U.S. Government public domain; carries the "
+                        "NVD notice (not endorsed or certified by the NVD). Needs operator "
+                        "NVD_API_KEY. A missing key or a CVE NVD does not hold is ok:false — "
+                        "nothing is charged.",
+            handler=lambda d: cve.lookup(d.get("cve_id")),
+            product_id=PRODUCT,
+            input_schema={
+                "type": "object",
+                "properties": {
+                    "cve_id": {
+                        "type": "string",
+                        "description": "CVE identifier, e.g. CVE-2024-1234",
+                    },
+                },
+                "required": ["cve_id"],
+                "additionalProperties": False,
+            },
+            price_per_call_usd=0.001, p50_latency_ms=800,
+        ),
     ]
     return OracleSpec(
         name="SYMMARTYS — public-record facts for agents that trade",
         product_id=PRODUCT,
         description="EU VAT validity (VIES), legal entities (GLEIF LEI), national company "
-                    "registers, EORI numbers, domain registrations (RDAP), ECB reference "
+                    "registers, EORI numbers, domain registrations (RDAP), NIST NVD CVE "
+                    "lookups, ECB reference "
                     "rates, sanctions-list lookups (OFAC SDN with wallet addresses, EU, UK with "
                     "UN designations), "
                     "business-day calendars, Bitcoin-anchored timestamps (OpenTimestamps), web "
@@ -491,7 +517,7 @@ def build_spec(runtime: Runtime, public_url: str | None = None) -> OracleSpec:
         public_url=url,
         categories=["commerce", "compliance", "kyb", "vat", "lei", "fx", "sanctions",
                     "timestamping", "notary", "bitcoin", "eori", "rdap", "company-registry",
-                    "counterparty",
+                    "counterparty", "cve", "nvd", "vulnerability",
                     "business-days", "web-capture", "scheduling"],
         capabilities=caps,
         signing_key_path=str(signing_key_path()),

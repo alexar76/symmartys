@@ -173,6 +173,16 @@ SOURCES: dict[str, Source] = {
         (),
         "https://github.com/vacanza/holidays/blob/dev/LICENSE",
     ),
+    "nvd": Source(
+        "nvd", "NIST National Vulnerability Database (NVD) CVE API 2.0",
+        "U.S. Government work (public domain) + NVD API terms notice",
+        "NVD CVE records are U.S. Government publications. Relays require an operator NVD API "
+        "key (NVD_API_KEY). Products using the NVD API must carry the NVD notice and are not "
+        "endorsed or certified by the NVD. A miss or missing key is ok:false / no debit.",
+        "NIST National Vulnerability Database (NVD)",
+        ("services.nvd.nist.gov",),
+        "https://nvd.nist.gov/general/news/API-Key-Announcement",
+    ),
 }
 
 ALLOWED_HOSTS: frozenset[str] = frozenset(h for s in SOURCES.values() for h in s.hosts)

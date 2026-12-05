@@ -31,6 +31,7 @@ PRICES = {
     "symmartys.calendar.check@v1": 0.001, "symmartys.timer.set@v1": 0.002,
     "symmartys.timer.checkin@v1": 0.0, "symmartys.timer.cancel@v1": 0.0,
     "symmartys.timer.status@v1": 0.0, "symmartys.sources@v1": 0.0,
+    "vuln.cve.lookup@v1": 0.001,
 }
 
 
@@ -96,7 +97,7 @@ def test_sources_and_health(client):
     out = client.post("/ai-market/v2/invoke", json={
         "capability_id": "symmartys.sources@v1", "input": {}}).json()["output"]
     ids = {s["id"] for s in out["sources"]}
-    assert ids == {"vies", "gleif", "ecb", "ofac", "eu_fsf", "uk_fcdo", "opentimestamps",
+    assert ids == {"vies", "gleif", "ecb", "ofac", "eu_fsf", "uk_fcdo", "opentimestamps", "nvd",
                    "bitcoin_headers", "eos", "brreg", "recherche_entreprises", "ares",
                    "prh", "companies_house", "iana_rdap", "web", "holidays"}
     assert 200 < out["calendars"]["countries"] < 300 and "XECB" in out["calendars"]["markets"]
