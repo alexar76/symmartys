@@ -201,11 +201,14 @@ EORI_IN = {
     },
     "anyOf": [{"required": ["eori"]}, {"required": ["eoris"]}],
 }
+# A calendar is named by a country or a market. Until 0.6.1 country carried "default": "DE", which
+# no code applied: a call naming neither was refused, and a hub passed the refusal on as a server
+# error. DE stays as an example (the hub's assay reads examples first), and anyOf says what is needed.
 CALENDAR_IN = {
     "type": "object",
     "properties": {
-        "country": {"type": "string", "maxLength": 2, "default": "DE",
-                    "description": "ISO 3166 alpha-2"},
+        "country": {"type": "string", "maxLength": 2, "examples": ["DE"],
+                    "description": "ISO 3166 alpha-2, e.g. DE; give country or market"},
         "subdiv": {"type": "string", "maxLength": 10, "description": "region, e.g. BY"},
         "market": {"type": "string", "maxLength": 6,
                    "description": "instead of country: XECB (TARGET2), XNYS, XLON, …"},
@@ -215,6 +218,7 @@ CALENDAR_IN = {
         "list_year": {"type": "integer", "minimum": 1950, "maximum": 2100},
         "language": {"type": "string", "maxLength": 8, "description": "holiday names, e.g. en_US"},
     },
+    "anyOf": [{"required": ["country"]}, {"required": ["market"]}],
 }
 TIMER_SET_IN = {
     "type": "object",
@@ -261,10 +265,15 @@ def build_spec(runtime: Runtime, public_url: str | None = None) -> OracleSpec:
             threshold=float(d.get("threshold", DEFAULT_THRESHOLD)),
             limit=int(d.get("limit") or 10))
 
-    # GB is offered only where the operator holds a Companies House key.
+    # GB is offered only where the operator holds a Companies House key, and the register number is
+    # described for the registers on offer (0.6.0 named a GB company number everywhere).
+    numbers = {"NO": "NO organisation number", "FR": "FR SIREN or SIRET", "CZ": "CZ IČO",
+               "FI": "FI Business ID", "GB": "GB company number"}
     company_in = {**COMPANY_IN, "properties": {
         **COMPANY_IN["properties"],
-        "country": {**COMPANY_IN["properties"]["country"], "enum": registries.available()}}}
+        "country": {**COMPANY_IN["properties"]["country"], "enum": registries.available()},
+        "company_number": {**COMPANY_IN["properties"]["company_number"],
+                           "description": ", ".join(numbers[c] for c in registries.available())}}}
     countries = {"NO": "Norway (Brønnøysund)", "FR": "France (SIRENE/RNE)",
                  "CZ": "Czech Republic (ARES)", "FI": "Finland (PRH)",
                  "GB": "United Kingdom (Companies House)"}

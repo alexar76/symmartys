@@ -79,8 +79,39 @@ def test_fresh_install_uses_new_key_namespace_without_creating_anything_during_r
 def test_manifest_spec_uses_only_new_product_and_capability_names(monkeypatch, tmp_path):
     monkeypatch.setenv("SYMMARTYS_SIGNING_KEY_PATH", str(tmp_path / "k"))
     spec = build_spec(Runtime())
-    assert spec.product_id == "symmartys" and spec.version == "0.6.0"
+    assert spec.product_id == "symmartys" and spec.version == "0.6.1"
     assert spec.name.startswith("SYMMARTYS")
     assert len(spec.capabilities) == 17
     assert all(cap.product_id == "symmartys" and cap.capability_id.startswith("symmartys.")
                for cap in spec.capabilities)
+
+
+def _schema(spec, capability_id):
+    return next(c.input_schema for c in spec.capabilities if c.capability_id == capability_id)
+
+
+def test_calendar_schema_asks_for_a_country_or_a_market_and_claims_no_default(monkeypatch, tmp_path):
+    monkeypatch.setenv("SYMMARTYS_SIGNING_KEY_PATH", str(tmp_path / "k"))
+    schema = _schema(build_spec(Runtime()), "symmartys.calendar.check@v1")
+    assert schema["anyOf"] == [{"required": ["country"]}, {"required": ["market"]}]
+    assert "default" not in schema["properties"]["country"]
+    assert schema["properties"]["country"]["examples"] == ["DE"]
+    # The anyOf matches what the code does: neither is refused, either one answers.
+    from symmartys import workdays
+    with pytest.raises(ValueError, match="country .* or market"):
+        workdays.check(country=None, market=None, date="2026-12-25")
+    assert workdays.check(country="DE", date="2026-12-25")["holiday"]
+    assert workdays.check(market="XNYS", date="2026-12-25")["is_business_day"] is False
+
+
+def test_company_number_is_described_for_the_registers_on_offer(monkeypatch, tmp_path):
+    monkeypatch.setenv("SYMMARTYS_SIGNING_KEY_PATH", str(tmp_path / "k"))
+    monkeypatch.delenv("COMPANIES_HOUSE_API_KEY", raising=False)
+    schema = _schema(build_spec(Runtime()), "symmartys.company.lookup@v1")
+    assert schema["properties"]["country"]["enum"] == ["NO", "FR", "CZ", "FI"]
+    assert schema["properties"]["company_number"]["description"] == (
+        "NO organisation number, FR SIREN or SIRET, CZ IČO, FI Business ID")
+    monkeypatch.setenv("COMPANIES_HOUSE_API_KEY", "test-key")
+    schema = _schema(build_spec(Runtime()), "symmartys.company.lookup@v1")
+    assert schema["properties"]["country"]["enum"][-1] == "GB"
+    assert schema["properties"]["company_number"]["description"].endswith(", GB company number")

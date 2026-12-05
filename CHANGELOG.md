@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.6.1 — 2026-12-04
+
+- **`symmartys.calendar.check@v1` says that it needs a country or a market.** Its schema gave
+  `country` a default of `DE` that no code applied: a call naming neither was refused ("give either
+  country … or market"), and a hub passed that refusal on as a server error. The schema now has
+  `anyOf` country / market, and `DE` is an example (`examples`), not a default. Answers are unchanged.
+- **`symmartys.company.lookup@v1` describes `company_number` for the registers on offer.** 0.6.0
+  named a GB company number even where `country` does not offer GB (no Companies House key); the
+  description is now built from the same list as `country`'s `enum`.
+
 ## 0.6.0 — 2026-12-03
 
 - **New: `symmartys.company.verify@v1` ($0.005), one card about a counterparty.** Give whatever
