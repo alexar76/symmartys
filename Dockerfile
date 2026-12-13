@@ -8,7 +8,7 @@ WORKDIR /app
 COPY oracles/core /app/core
 COPY symmartys /app/symmartys
 
-RUN pip install --no-cache-dir -e "/app/core[pqc,postgres]" -e /app/symmartys
+RUN pip install --no-cache-dir --constraint /app/core/constraints.txt -e "/app/core[pqc,postgres]" -e /app/symmartys
 
 # The tests, runnable against a candidate image; not the default target.
 FROM base AS test

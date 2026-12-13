@@ -16,7 +16,7 @@ COPY vendor/oracle-core /app/oracle-core
 COPY pyproject.toml README.md LICENSE ./
 COPY symmartys ./symmartys
 
-RUN pip install --no-cache-dir -e "/app/oracle-core[pqc,postgres]" -e . \
+RUN pip install --no-cache-dir --constraint /app/oracle-core/constraints.txt -e "/app/oracle-core[pqc,postgres]" -e . \
     && mkdir -p /data && chown -R 10001:10001 /data
 
 EXPOSE 9351
