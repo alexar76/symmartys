@@ -45,9 +45,11 @@ charges nothing for that.
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any
 
 from oracle_core import Capability, OracleSpec
+from oracle_core.protocol import load_representative_queries
 
 from symmartys import (__version__, capture, counterparty, cve, eori, lei, rdap, registries,
                       timestamp, vat, workdays)
@@ -523,6 +525,10 @@ def build_spec(runtime: Runtime, public_url: str | None = None) -> OracleSpec:
         signing_key_path=str(signing_key_path()),
         version=__version__,
         related=["aimarket-hub", "gaia", "histor", "attested"],
+        # Sample requests a buyer might make (aimarket-oracle-core >= 0.6.5): hubs rank search by them
+        # and ARD registries index by them.
+        representative_queries=load_representative_queries(
+            Path(__file__).with_name("representative_queries.json")),
     )
 
 

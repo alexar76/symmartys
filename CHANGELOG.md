@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.3 — 2026-12-21
+
+- **Sample requests.** Every capability publishes 3 `representative_queries`
+  (`symmartys/representative_queries.json`), short requests a buyer might make; hubs rank search by them and ARD
+  registries index them as `representativeQueries`. Needs `aimarket-oracle-core>=0.6.5`.
+
 ## 0.6.1 — 2026-12-04
 
 - **`symmartys.calendar.check@v1` says that it needs a country or a market.** Its schema gave

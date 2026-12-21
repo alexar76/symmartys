@@ -2,13 +2,13 @@
 # (see oracles/core/pyproject.toml). Distribution name is always aimarket-*.
 [project]
 name = "aimarket-symmartys"
-version = "0.6.2"
+version = "0.6.3"
 description = "SYMMARTYS — public-record facts for agents that trade: EU VAT validity (VIES), legal entities (GLEIF LEI), national company registers, EORI, domain registrations (RDAP), NIST NVD CVE lookups, ECB reference rates, sanctions-list lookups (OFAC, EU, UN), business-day calendars, Bitcoin-anchored timestamps (OpenTimestamps), web pages captured as evidence and timers with a dead man's switch, each answer signed with its sources"
 readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "MIT" }
 dependencies = [
-    "aimarket-oracle-core>=0.4",
+    "aimarket-oracle-core>=0.6.5",
     "fastapi>=0.162.0",
     "httpx>=0.27",
     "uvicorn>=0.34",
