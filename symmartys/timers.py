@@ -31,6 +31,7 @@ import secrets
 import sqlite3
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any, Callable
 
@@ -49,6 +50,11 @@ MAX_ARMED_PER_HOST = 1_000
 RETRY_AFTER_S = (60, 300, 1800)
 DELIVERY_TIMEOUT_S = 10.0
 TICK_S = 2.0
+#: One tick delivers at most BATCH timers, at most PER_HOST_PER_TICK of them to one callback host,
+#: chosen from the DUE_SCAN earliest due.
+BATCH = 20
+PER_HOST_PER_TICK = 2
+DUE_SCAN = 2000
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS timers (
@@ -257,11 +263,28 @@ class TimerService:
             # A deadman checked in to the end of its lifetime expires without firing.
             self.db.execute("UPDATE timers SET state='expired' WHERE state='armed' AND "
                             "kind='deadman' AND expires_at<=? AND due_at>expires_at", (now,))
-            rows = self.db.execute(
+            due = self.db.execute(
                 "SELECT * FROM timers WHERE state IN ('armed','retrying') AND next_try<=? "
-                "ORDER BY next_try LIMIT 20", (now,)).fetchall()
-        for row in rows:
-            ok, status, error = self._deliver(row, now)
+                "ORDER BY next_try LIMIT ?", (now, DUE_SCAN)).fetchall()
+        # Deliveries used to go one at a time, each waiting up to DELIVERY_TIMEOUT_S: a thousand
+        # timers of one host that accepts the connection and never answers put every other
+        # agent's dead man's switch hours behind them. A tick now takes at most PER_HOST_PER_TICK
+        # timers of one host, the earliest due first, and delivers the batch at the same time.
+        rows, taken = [], {}
+        for row in due:
+            host = row["callback_host"]
+            if taken.get(host, 0) >= PER_HOST_PER_TICK:
+                continue
+            taken[host] = taken.get(host, 0) + 1
+            rows.append(row)
+            if len(rows) >= BATCH:
+                break
+        if len(rows) > 1:
+            with ThreadPoolExecutor(max_workers=len(rows), thread_name_prefix="symmartys-timer") as pool:
+                results = list(pool.map(lambda r: self._deliver(r, now), rows))
+        else:
+            results = [self._deliver(r, now) for r in rows]
+        for row, (ok, status, error) in zip(rows, results):
             attempts = row["attempts"] + 1
             with self.lock:
                 current = self.db.execute("SELECT state, due_at FROM timers WHERE id=?",

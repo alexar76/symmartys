@@ -303,3 +303,48 @@ def test_a_deadman_checked_in_to_its_lifetime_expires_quietly(timers, web):
     timers.clock_.t += 3 * 86400 + 1  # past the 90-day lifetime, before the deadline
     timers.tick()
     assert timers.status(t["timer_id"], t["token"])["state"] == "expired" and web.calls == []
+
+
+def test_one_hosts_stalled_timers_do_not_hold_back_everyone_elses(timers, web, monkeypatch):
+    """Deliveries went one at a time, each waiting up to the timeout: a thousand timers of a host that
+    never answers put another agent's dead man's switch hours behind them."""
+    import threading
+    import time as real_time
+
+    from symmartys import timers as timers_mod
+
+    web.dns["slow.example"] = ["93.184.216.41"]
+    web.dns["other.example"] = ["93.184.216.42"]
+    for i in range(30):
+        timers.set(callback=f"https://slow.example/hook{i}", after_seconds=60)
+    timers.clock_.t += 30
+    switch = timers.set(callback=HOOK, deadman_seconds=60, payload={"release": "escrow-9"})
+    other = timers.set(callback="https://other.example/hook", after_seconds=60)
+    timers.clock_.t += 61
+
+    running, most = [], []
+
+    def deliver(row, now):
+        running.append(1)
+        most.append(len(running))
+        try:
+            if row["callback_host"] == "slow.example":
+                real_time.sleep(0.3)                       # stands for a callback that never answers
+                return False, None, "timed out"
+            return True, 200, None
+        finally:
+            running.pop()
+
+    monkeypatch.setattr(timers, "_deliver", deliver)
+    started = real_time.monotonic()
+    attempted = timers.tick()
+    took = real_time.monotonic() - started
+    assert attempted == timers_mod.PER_HOST_PER_TICK + 2, "two of the stalled host, and both others"
+    assert took < 0.3 * 3, f"delivered together, not one after another ({took:.2f}s)"
+    assert max(most) > 1
+    assert timers.status(switch["timer_id"], switch["token"])["state"] == "fired"
+    assert timers.status(other["timer_id"], other["token"])["state"] == "fired"
+    # The stalled host's timers keep their order and go on, a share per tick.
+    assert timers.tick() == timers_mod.PER_HOST_PER_TICK
+    assert threading.active_count() < 20, "the pool does not outlive the tick"
+

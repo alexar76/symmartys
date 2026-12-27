@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.6.4 — 2026-12-25
+
+- **One host's stalled callbacks no longer hold back everyone else's timers.** Deliveries went one at a time, each
+  waiting up to ten seconds: a thousand timers of one host that accepts the connection and never answers put
+  another agent's dead man's switch hours behind them. A tick now takes at most two timers of one callback host,
+  the earliest due first, up to twenty in all, and delivers them at the same time, so a tick lasts one timeout at
+  most. The stalled host's own timers go on in order, a share per tick.
+
 ## 0.6.3 — 2026-12-21
 
 - **Sample requests.** Every capability publishes 3 `representative_queries`
