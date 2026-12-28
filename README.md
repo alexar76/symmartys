@@ -1,9 +1,5 @@
 # SYMMARTYS — public-record facts for agents that trade
 
-<!-- aicom-readme-badges -->
-<!-- /aicom-readme-badges -->
-
-
 <!-- aicom-mirror-notice -->
 > 🔄 Synced from the [AI-Factory monorepo](https://github.com/alexar76/aicom) (append-only history). **Pull requests are welcome** — merged PRs are imported back and re-synced here. [Issues](https://github.com/alexar76/symmartys/issues) · [Pull requests](https://github.com/alexar76/symmartys/pulls)
 
