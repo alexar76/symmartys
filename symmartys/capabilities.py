@@ -54,6 +54,7 @@ from oracle_core.protocol import load_representative_queries
 from symmartys import (__version__, capture, counterparty, cve, eori, lei, rdap, registries,
                       timestamp, vat, workdays)
 from symmartys.fx import FxService
+from symmartys.output_schemas import OUTPUT_SCHEMAS
 from symmartys.sanctions import DEFAULT_THRESHOLD, LISTS, SanctionsService
 from symmartys.sources import SOURCES
 from symmartys.bitcoin_headers import HeaderChain, HeaderService
@@ -504,6 +505,8 @@ def build_spec(runtime: Runtime, public_url: str | None = None) -> OracleSpec:
             price_per_call_usd=0.001, p50_latency_ms=800,
         ),
     ]
+    for cap in caps:  # a KeyError here is a capability added without saying what it returns
+        cap.output_schema = OUTPUT_SCHEMAS[cap.capability_id]
     return OracleSpec(
         name="SYMMARTYS — public-record facts for agents that trade",
         product_id=PRODUCT,

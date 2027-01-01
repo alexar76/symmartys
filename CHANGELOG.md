@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **All eighteen capabilities say what they return.** They published `{"type": "object"}`. `symmartys/output_schemas.py`
+  lists each answer's members, `required` for those present on every path, and the test suite checks every answer it
+  gets against that table.
+
 ## 0.6.4 — 2026-12-25
 
 - **One host's stalled callbacks no longer hold back everyone else's timers.** Deliveries went one at a time, each

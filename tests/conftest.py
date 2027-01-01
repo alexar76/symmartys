@@ -62,3 +62,42 @@ def empty_caches():
     cache.clear_all()
     yield
     cache.clear_all()
+
+
+def _answering_functions():
+    """(owner, attribute, capability id) of everything that produces an answer a buyer receives."""
+    from symmartys import (capture, counterparty, cve, eori, fx, lei, rdap, registries, sanctions, timers, timestamp,
+                           vat, workdays)
+    return (
+        (vat, "check", "symmartys.vat.check@v1"), (lei, "lookup", "symmartys.lei.lookup@v1"),
+        (fx.FxService, "rate", "symmartys.fx.rate@v1"),
+        (sanctions.SanctionsService, "screen", "symmartys.sanctions.screen@v1"),
+        (timestamp, "stamp", "symmartys.timestamp.stamp@v1"), (timestamp, "verify", "symmartys.timestamp.verify@v1"),
+        (capture, "capture", "symmartys.web.capture@v1"), (rdap, "lookup", "symmartys.domain.rdap@v1"),
+        (registries, "lookup", "symmartys.company.lookup@v1"), (counterparty, "verify", "symmartys.company.verify@v1"),
+        (eori, "check", "symmartys.eori.check@v1"), (workdays, "check", "symmartys.calendar.check@v1"),
+        (timers.TimerService, "set", "symmartys.timer.set@v1"), (timers.TimerService, "checkin", "symmartys.timer.checkin@v1"),
+        (timers.TimerService, "cancel", "symmartys.timer.cancel@v1"), (timers.TimerService, "status", "symmartys.timer.status@v1"),
+        (cve, "lookup", "vuln.cve.lookup@v1"),
+    )
+
+
+@pytest.fixture(autouse=True)
+def answers_match_their_output_schema(monkeypatch):
+    """Every answer any test gets has to satisfy the schema SYMMARTYS publishes for it (output_schemas.py)."""
+    import functools
+
+    import jsonschema
+
+    from symmartys.output_schemas import OUTPUT_SCHEMAS
+
+    def checked(fn, capability):
+        @functools.wraps(fn)
+        def call(*args, **kwargs):
+            answer = fn(*args, **kwargs)
+            jsonschema.validate(answer, OUTPUT_SCHEMAS[capability])
+            return answer
+        return call
+
+    for owner, name, capability in _answering_functions():
+        monkeypatch.setattr(owner, name, checked(getattr(owner, name), capability))
